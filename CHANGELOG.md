@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+## [0.13.1] - 2026-10-27
+
+### Fixed
+
+- 429 and 5xx responses now raise `Airwallex::RateLimitError` /
+  `Airwallex::APIError` with Airwallex's code and message. Before this, they
+  escaped as a blank `Faraday::RetriableResponse`, because `retry_options` left
+  it out of `exceptions`. This also means GET and DELETE are now really retried
+  on 429/5xx (up to 3 retries). POST, PUT and PATCH are still never resent
+
 ## [0.13.0] - 2026-10-21
 
 ### Added

@@ -126,10 +126,7 @@ module Airwallex
         interval_randomness: 0.5,
         backoff_factor: 2,
         methods: %i[get delete],
-        exceptions: [
-          Faraday::TimeoutError,
-          Faraday::ConnectionFailed
-        ],
+        exceptions: [Faraday::TimeoutError, Faraday::ConnectionFailed, Faraday::RetriableResponse],
         retry_statuses: [429, 500, 502, 503, 504]
       }
     end

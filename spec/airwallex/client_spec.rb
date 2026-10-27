@@ -205,6 +205,63 @@ RSpec.describe Airwallex::Client do
     end
   end
 
+  describe "retryable status responses" do
+    let(:internal_error_response) do
+      {
+        status: 500,
+        body: { code: "internal_error",
+                message: "An internal error was encountered. Please try again later." }.to_json,
+        headers: { "Content-Type" => "application/json;charset=ISO-8859-1" }
+      }
+    end
+
+    before do
+      stub_login(token: "test_token")
+      # Keep the real retry options but skip the backoff waits
+      allow_any_instance_of(Faraday::Retry::Middleware).to receive(:sleep)
+    end
+
+    it "raises APIError for a POST 500 instead of Faraday::RetriableResponse" do
+      stub_request(:post, "#{BASE_URL}/api/v1/pa/payment_intents/int_1/confirm")
+        .to_return(internal_error_response)
+
+      expect { client.post("/api/v1/pa/payment_intents/int_1/confirm", {}) }
+        .to raise_error(Airwallex::APIError) { |error|
+          expect(error.message).to eq("An internal error was encountered. Please try again later.")
+          expect(error.code).to eq("internal_error")
+          expect(error.http_status).to eq(500)
+        }
+    end
+
+    it "raises RateLimitError for a POST 429 without retrying" do
+      stub = stub_request(:post, "#{BASE_URL}/api/v1/pa/payment_intents/create")
+        .to_return(status: 429, body: { code: "too_many_requests", message: "Slow down" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      expect { client.post("/api/v1/pa/payment_intents/create", {}) }
+        .to raise_error(Airwallex::RateLimitError, "Slow down")
+      expect(stub).to have_been_requested.once
+    end
+
+    it "retries a GET 503 and returns the successful body" do
+      stub = stub_request(:get, "#{BASE_URL}/api/v1/rfis")
+        .to_return({ status: 503, body: "" },
+                   { status: 200, body: { items: [] }.to_json,
+                     headers: { "Content-Type" => "application/json" } })
+
+      expect(client.get("/api/v1/rfis")).to eq("items" => [])
+      expect(stub).to have_been_requested.twice
+    end
+
+    it "raises APIError after exhausting GET retries" do
+      stub = stub_request(:get, "#{BASE_URL}/api/v1/rfis").to_return(internal_error_response)
+
+      expect { client.get("/api/v1/rfis") }
+        .to raise_error(Airwallex::APIError, "An internal error was encountered. Please try again later.")
+      expect(stub).to have_been_requested.times(client.send(:retry_options)[:max] + 1)
+    end
+  end
+
   describe "HTTP methods" do
     describe "#get" do
       it "responds to get" do
