@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Fixed
+
+- `next_page` and `auto_paging_each` now keep the `headers:` passed to `.list`
+  (e.g. `x-on-behalf-of`) for every resource, as the README's Pagination
+  section describes. Only `RFI.list` did this before; every other `.list`
+  fetched page 2 onwards without the headers, so a connected account's list
+  continued with the platform account's records
+
 ## [0.13.1] - 2026-10-27
 
 ### Fixed
