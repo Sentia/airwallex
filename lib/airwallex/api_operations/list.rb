@@ -5,18 +5,21 @@ module Airwallex
     module List
       def list(params = {}, opts = {})
         response = Airwallex.client.get(resource_path, params, opts[:headers] || {})
-        build_list_object(response, params)
+        build_list_object(response, params, opts)
       end
 
       private
 
-      def build_list_object(response, params)
+      # opts (e.g. headers: with x-on-behalf-of) go to the ListObject so
+      # next_page/auto_paging_each fetch later pages for the same account
+      def build_list_object(response, params, opts = {})
         ListObject.new(
           data: extract_data(response),
           has_more: extract_has_more(response),
           next_cursor: extract_next_cursor(response),
           resource_class: self,
-          params: params
+          params: params,
+          opts: opts
         )
       end
 
